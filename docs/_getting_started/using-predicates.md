@@ -65,9 +65,26 @@ The `matches` predicate returns all records where a field is like a given value:
 ```
 
 `matches` is case-sensitive on PostgreSQL; MySQL and SQLite apply their
-collation's rules. Use `i_cont` for a match that ignores case everywhere.
+collation's rules.
 
 **Opposite: `does_not_match`**
+
+## i_matches
+
+The `i_matches` predicate is `matches` ignoring case: the value is still
+your own `LIKE` pattern, with `%` and `_` left as wildcards, but it matches
+whatever the field's case is. Use it when `i_cont` cannot help, because
+`i_cont` escapes the wildcards in the value:
+
+```ruby
+>> User.ransack(first_name_i_matches: '%ry%an%').result.to_sql
+=> SELECT "users".* FROM "users" WHERE (LOWER("users"."first_name") LIKE '%ry%an%' ESCAPE '\')
+```
+
+On PostgreSQL this renders as `"users"."first_name" ILIKE '%ry%an%'` instead.
+The `i_matches_any` and `i_matches_all` compounds take a list of patterns.
+
+**Opposite: `not_i_matches`**
 
 *Note: If you want to do wildcard matching, you may be looking for the `cont`/`not_cont`
 predicates instead.*
