@@ -141,6 +141,20 @@ module Ransack
         case_insensitive: true
         }
       ],
+      # Like `matches`, the value is a LIKE pattern supplied by the caller,
+      # so `%` and `_` are left alone; only the case is folded (#1818).
+      ['i_matches'.freeze, {
+        arel_predicate: 'matches'.freeze,
+        formatter: proc { |v| v.downcase },
+        case_insensitive: true
+        }
+      ],
+      ['not_i_matches'.freeze, {
+        arel_predicate: 'does_not_match'.freeze,
+        formatter: proc { |v| v.downcase },
+        case_insensitive: true
+        }
+      ],
       ['true'.freeze, {
         arel_predicate: proc { |v| v ? EQ : NOT_EQ },
         compounds: false,

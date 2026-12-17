@@ -424,6 +424,50 @@ module Ransack
       end
     end
 
+    # `matches` had no case-insensitive form, so a caller-built LIKE pattern
+    # could not ignore case on PostgreSQL; `i_cont` is no substitute because
+    # it escapes the pattern's `%` and `_` (#1818).
+    describe 'i_matches' do
+      it 'generates a case-insensitive LIKE query with the pattern untouched' do
+        @s.name_i_matches = '%Er%Mi_LeR'
+        expect(@s.result.to_sql).to match /#{i_like_name} '%er%mi_ler'/
+      end
+
+      it 'finds a record whose case differs from the pattern' do
+        person = Person.create!(name: 'UPVC Elbow Pipe')
+        expect(Person.ransack(name_i_matches: '%upvc%pipe%').result.count).to eq 1
+        expect(Person.ransack(name_matches: '%upvc%pipe%').result.count).to eq 0 if dialect.postgresql?
+      ensure
+        person&.destroy
+      end
+
+      it 'registers the _any and _all compounds' do
+        expect(Predicate.names).to include(
+          'i_matches_any', 'i_matches_all',
+          'not_i_matches_any', 'not_i_matches_all'
+        )
+      end
+
+      it 'keeps both halves of an _any compound case-insensitive' do
+        @s.name_i_matches_any = ['%Er%', '%Ri%']
+        expect(@s.result.to_sql).to match /#{i_like_name} '%er%'.* OR .*#{i_like_name} '%ri%'/
+      end
+
+      it 'keeps both halves of a not_ _any compound case-insensitive' do
+        @s.name_not_i_matches_any = ['%Er%', '%Ri%']
+        expect(@s.result.to_sql).to match(
+          /#{i_like_name(negated: true)} '%er%'.* OR .*#{i_like_name(negated: true)} '%ri%'/
+        )
+      end
+    end
+
+    describe 'not_i_matches' do
+      it 'generates a case-insensitive NOT LIKE query with the pattern untouched' do
+        @s.name_not_i_matches = '%Er%'
+        expect(@s.result.to_sql).to match /#{i_like_name(negated: true)} '%er%'/
+      end
+    end
+
     # MySQL's LIKE compares with the column's collation, and the default
     # ones ignore case. Lowering such a column changes no result but keeps a
     # prefix LIKE off the column's index, so `i_start` scanned the whole
